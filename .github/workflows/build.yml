@@ -1,0 +1,30 @@
+name: Build LocalShelf IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f LocalShelf-BuildKit.zip ]; then
+            mkdir -p buildsrc
+            unzip -q LocalShelf-BuildKit.zip -d buildsrc
+            cd buildsrc
+          fi
+          bash build.sh
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp dist/LocalShelf.ipa dist/dependencies.txt "$GITHUB_WORKSPACE/output/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalShelf-IPA
+          path: output/
+          if-no-files-found: error
