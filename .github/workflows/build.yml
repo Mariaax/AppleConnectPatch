@@ -1,29 +1,92 @@
 name: Build AppShack Offline Diagnostic IPA
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 30
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Build original app with local diagnostic bridge
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract build kit and compile
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f AppShack-OfflineDiagnostic-BuildKit.zip ]; then
-            mkdir -p buildsrc
-            unzip -q AppShack-OfflineDiagnostic-BuildKit.zip -d buildsrc
-            cd buildsrc
-          fi
+
+          echo "Repository contents:"
+          ls -la
+
+          BUILD_DIR="$(python3 - <<'PY'
+          import pathlib
+          import zipfile
+          import tempfile
+
+          root = pathlib.Path.cwd()
+
+          for script in root.rglob("build.sh"):
+              if (script.parent / "AppShack-Input.ipa").is_file():
+                  print(script.parent)
+                  raise SystemExit(0)
+
+          for archive in root.rglob("*.zip"):
+              try:
+                  with zipfile.ZipFile(archive) as z:
+                      names = z.namelist()
+
+                      if not any(n.endswith("build.sh") for n in names):
+                          continue
+
+                      if not any(n.endswith("AppShack-Input.ipa") for n in names):
+                          continue
+
+                      destination = pathlib.Path(tempfile.mkdtemp())
+
+                      if any(
+                          pathlib.Path(n).is_absolute()
+                          or ".." in pathlib.Path(n).parts
+                          for n in names
+                      ):
+                          continue
+
+                      z.extractall(destination)
+
+                      for script in destination.rglob("build.sh"):
+                          if (script.parent / "AppShack-Input.ipa").is_file():
+                              print(script.parent)
+                              raise SystemExit(0)
+
+              except zipfile.BadZipFile:
+                  continue
+
+          raise SystemExit(
+              "AppShack build kit not found. Upload the complete BuildKit ZIP."
+          )
+          PY
+          )"
+
+          cd "$BUILD_DIR"
+
+          chmod +x build.sh
           bash build.sh
+
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp dist/AppShack-OfflineDiagnostic.ipa dist/*-dependencies.txt "$GITHUB_WORKSPACE/output/"
-      - uses: actions/upload-artifact@v4
+          cp dist/AppShack-OfflineDiagnostic.ipa \
+            "$GITHUB_WORKSPACE/output/"
+
+          cp dist/*-dependencies.txt \
+            "$GITHUB_WORKSPACE/output/"
+
+      - name: Upload compiled IPA
+        uses: actions/upload-artifact@v4
         with:
           name: AppShack-OfflineDiagnostic-IPA
           path: output/
