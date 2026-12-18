@@ -1,4 +1,4 @@
-name: Build LocalShelf IPA
+name: Build AppShack Offline Diagnostic IPA
 on:
   workflow_dispatch:
   push:
@@ -11,20 +11,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build and verify IPA
+      - name: Build original app with local diagnostic bridge
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f LocalShelf-BuildKit.zip ]; then
+          if [ -f AppShack-OfflineDiagnostic-BuildKit.zip ]; then
             mkdir -p buildsrc
-            unzip -q LocalShelf-BuildKit.zip -d buildsrc
+            unzip -q AppShack-OfflineDiagnostic-BuildKit.zip -d buildsrc
             cd buildsrc
           fi
           bash build.sh
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp dist/LocalShelf.ipa dist/dependencies.txt "$GITHUB_WORKSPACE/output/"
+          cp dist/AppShack-OfflineDiagnostic.ipa dist/*-dependencies.txt "$GITHUB_WORKSPACE/output/"
       - uses: actions/upload-artifact@v4
         with:
-          name: LocalShelf-IPA
+          name: AppShack-OfflineDiagnostic-IPA
           path: output/
           if-no-files-found: error
